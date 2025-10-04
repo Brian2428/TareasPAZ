@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1.0">
+	<title>Consulta de Cursos - Base de Conocimiento Prolog</title>
+	<script src="tau-prolog.js"></script>
+	<style>
+		body {
+			font-family: 'Segoe UI', Arial, sans-serif;
+			background: linear-gradient(135deg, #667eea, #764ba2);
+			margin: 0;
+			padding: 0;
+			display: flex;
+			align-items: center;
+			justify-content: center;
+			min-height: 100vh;
+		}
+		.container {
+			background-color: white;
+			box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+			border-radius: 12px;
+			padding: 30px;
+			width: 400px;
+			text-align: center;
+			animation: fadeIn 0.6s ease;
+		}
+		h1 {
+			font-size: 22px;
+			color: #333;
+			margin-bottom: 15px;
+		}
+		label {
+			font-weight: bold;
+			display: block;
+			margin-top: 15px;
+			color: #444;
+		}
+		select, button {
+			width: 100%;
+			padding: 10px;
+			margin-top: 10px;
+			border: 1px solid #ccc;
+			border-radius: 6px;
+			font-size: 16px;
+			outline: none;
+			transition: 0.3s;
+		}
+		select:focus, button:hover {
+			border-color: #667eea;
+			box-shadow: 0 0 8px rgba(102, 126, 234, 0.5);
+		}
+		button {
+			background-color: #667eea;
+			color: white;
+			cursor: pointer;
+		}
+		.resultado {
+			margin-top: 15px;
+			font-size: 17px;
+			font-weight: bold;
+			color: #333;
+		}
+		footer {
+			margin-top: 20px;
+			font-size: 12px;
+			color: #777;
+		}
+		@keyframes fadeIn {
+			from {opacity: 0; transform: translateY(20px);}
+			to {opacity: 1; transform: translateY(0);}
+		}
+	</style>
+</head>
+<body>
+	<div class="container">
+		<h1>Base de Conocimiento de Cursos</h1>
+
+		<label for="estudiante">Selecciona el estudiante:</label>
+		<select id="estudiante">
+			<option value="ana">Ana</option>
+			<option value="juan" selected>Juan</option>
+			<option value="luis">Luis</option>
+			<option value="pedro">Pedro</option>
+			<option value="angel">Ángel</option>
+		</select>
+
+		<label for="sel_curso">Selecciona el curso:</label>
+		<select id="sel_curso">
+			<option value="matematicas">Matemáticas</option>
+			<option value="fisica">Física</option>
+			<option value="quimica">Química</option>
+			<option value="programacion">Programación</option>
+		</select>
+
+		<button onclick="consulta()">Ver si puede cursar</button>
+		<p id="respuesta" class="resultado"></p>
+
+		<hr style="margin:20px 0;">
+
+		<button onclick="mostrarCursos()">Mostrar cursos disponibles</button>
+		<p id="respuesta3" class="resultado"></p>
+
+		<hr style="margin:20px 0;">
+
+		<button onclick="consulta_avanzado()">¿Puede tomar un curso avanzado?</button>
+		<p id="respuesta2" class="resultado"></p>
+
+		<footer>
+			<p>Desarrollado con 💻 Tau Prolog — 2025</p>
+		</footer>
+	</div>
+
+	<!-- Base de conocimiento -->
+	<script id="cursos.pl" type="text/prolog">
+		% Hechos: qué curso tiene aprobado cada alumno
+		aprobado(ana, matematicas).
+		aprobado(juan, fisica).
+		aprobado(luis, matematicas).
+		aprobado(pedro, programacion).
+
+		% Reglas de seriación (requisitos previos)
+		curso_avanzado(X, fisica) :- aprobado(X, matematicas).
+		curso_avanzado(X, quimica) :- aprobado(X, fisica).
+		curso_avanzado(X, programacion) :- aprobado(X, quimica).
+
+		% Cursos básicos disponibles para todos
+		curso_basico(X, matematicas).
+		curso_basico(X, fisica).
+		curso_basico(X, quimica).
+		curso_basico(X, programacion).
+	</script>
+
+	<!-- Lógica JS con Tau Prolog -->
+	<script>
+		function buscar(pregunta, callback) {
+			let session = pl.create();
+			if (session.consult("cursos.pl")) {
+				session.query(pregunta);
+				session.answer(ans => callback(ans ? true : false));
+			} else {
+				callback(false);
+			}
+		}
+
+		function consulta() {
+			const estudiante = document.getElementById("estudiante").value;
+			const curso = document.getElementById("sel_curso").value;
+
+			let pregunta = "";
+			if (curso === "matematicas") {
+				pregunta = `curso_basico(${estudiante}, matematicas).`;
+			} else {
+				pregunta = `curso_avanzado(${estudiante}, ${curso}).`;
+			}
+
+			buscar(pregunta, r => {
+				document.getElementById("respuesta").innerHTML =
+					r
+						? `${estudiante} <span style='color:green'>SÍ</span> puede cursar ${curso}.`
+						: `${estudiante} <span style='color:red'>NO</span> puede cursar ${curso}.`;
+			});
+		}
+
+		function consulta_avanzado() {
+			const estudiante = document.getElementById("estudiante").value;
+			const pregunta = `curso_avanzado(${estudiante}, programacion).`;
+
+			buscar(pregunta, r => {
+				document.getElementById("respuesta2").innerHTML =
+					r
+						? `${estudiante} <span style='color:green'>SÍ</span> puede tomar un curso avanzado.`
+						: `${estudiante} <span style='color:red'>NO</span> puede tomar un curso avanzado.`;
+			});
+		}
+
+		function mostrarCursos() {
+			const estudiante = document.getElementById("estudiante").value;
+			let session = pl.create();
+
+			if (session.consult("cursos.pl")) {
+				let cursos = ["matematicas", "fisica", "quimica", "programacion"];
+				let disponibles = [];
+
+				let consultasPendientes = cursos.length;
+
+				cursos.forEach(curso => {
+					let q = (curso === "matematicas")
+						? `curso_basico(${estudiante}, ${curso}).`
+						: `curso_avanzado(${estudiante}, ${curso}).`;
+
+					session.query(q);
+					session.answer(ans => {
+						if (ans) disponibles.push(curso);
+						consultasPendientes--;
+						if (consultasPendientes === 0) {
+							document.getElementById("respuesta3").innerHTML =
+								disponibles.length > 0
+									? `${estudiante} puede cursar: <br><span style='color:green'>${disponibles.join(", ")}</span>`
+									: `${estudiante} no puede cursar ningún curso actualmente.`;
+						}
+					});
+				});
+			}
+		}
+	</script>
+</body>
+</html>
